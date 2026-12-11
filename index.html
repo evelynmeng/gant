@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>預售屋客變與裝潢進場甘特圖規劃工具</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Inter 與 Noto Sans TC 字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    // 配置 Tailwind 客製化色彩與字體
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '"Inter"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#F8F7F4',
+            surface: '#FFFFFF',
+            ink: '#1E293B',
+            muted: '#64748B',
+            timber: '#B45309',
+            sage: '#0F766E',
+            amberPhase: '#D97706',
+            indigoPhase: '#4338CA',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* 基礎字體與自訂捲軸樣式 */
+    body {
+      font-family: 'Noto Sans TC', 'Inter', system-ui, sans-serif;
+      background-color: #F8F7F4;
+      color: #1E293B;
+    }
+
+    /* 美化捲軸 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* 甘特條拖拉與縮放手把樣式 */
+    .gantt-bar {
+      transition: box-shadow 0.15s ease, filter 0.15s ease;
+      user-select: none;
+      touch-action: none;
+    }
+    .gantt-bar:hover {
+      filter: brightness(1.03);
+      box-shadow: 0 6px 14px -3px rgba(15, 23, 42, 0.22);
+    }
+    .gantt-bar.is-dragging {
+      opacity: 0.92;
+      z-index: 30;
+      box-shadow: 0 12px 22px -4px rgba(15, 23, 42, 0.32);
+      cursor: grabbing !important;
+    }
+
+    .resize-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 10px;
+      cursor: ew-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.15s ease, background-color 0.15s ease;
+      touch-action: none;
+    }
+    .resize-handle-left {
+      left: 0;
+      border-top-left-radius: 9999px;
+      border-bottom-left-radius: 9999px;
+    }
+    .resize-handle-right {
+      right: 0;
+      border-top-right-radius: 9999px;
+      border-bottom-right-radius: 9999px;
+    }
+    .gantt-bar:hover .resize-handle,
+    .gantt-bar.is-dragging .resize-handle {
+      opacity: 1;
+      background-color: rgba(255, 255, 255, 0.25);
+    }
+    .resize-handle::after {
+      content: '';
+      width: 2px;
+      height: 12px;
+      border-radius: 9999px;
+      background-color: rgba(255, 255, 255, 0.9);
+    }
+
+    /* 選取工項列高亮 */
+    .task-row-selected {
+      background-color: #FEF3C7 !important;
+    }
+
+    /* 列印樣式優化 */
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background-color: #FFFFFF !important;
+      }
+      .print-full-width {
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow: visible !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- 頂部導覽與專案資訊列 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40 no-print">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- 品牌標題與建案資訊 -->
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <!-- 建築與甘特圖 SVG 圖示 -->
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V7l7-4 7 4v14M9 10h1m4 0h1M9 14h1m4 0h1M9 18h6" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight">
+                預售屋客變與裝潢進場甘特圖
+              </h1>
+              <span class="px-2.5 py-0.5 text-xs font-medium rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                支援滑鼠拖拉調期
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              拖曳甘特條可整體平移日期；拖曳左右邊緣可縮放工期天數，變更自動儲存至瀏覽器
+            </p>
+          </div>
+        </div>
+
+        <!-- 主要動作按鈕群 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="btnAddTask"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold bg-amber-700 hover:bg-amber-800 active:scale-[0.99] text-white shadow-sm transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            新增工項
+          </button>
+
+          <button
+            id="btnExportJson"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition cursor-pointer"
+            title="匯出 JSON 備份檔"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+            </svg>
+            匯出 JSON
+          </button>
+
+          <label
+            for="importJsonInput"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition cursor-pointer"
+            title="匯入先前備份的 JSON 檔"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5m0 0L7 8m5-5v12" />
+            </svg>
+            匯入
+          </label>
+          <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+
+          <button
+            id="btnPrint"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition cursor-pointer"
+            title="列印或另存 PDF 報表"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z" />
+            </svg>
+            列印
+          </button>
+
+          <button
+            id="btnResetDefault"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl transition cursor-pointer"
+            title="還原為預設預售屋裝潢範例"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            重置範例
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 提示訊息橫幅（取代 alert/confirm） -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-4 print-full-width">
+    <!-- 專案摘要卡片列 -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+        <div class="text-xs font-medium text-slate-500">總工項數</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="statTotalTasks" class="text-2xl font-bold text-slate-800">0</span>
+          <span class="text-xs text-amber-700 font-medium bg-amber-50 px-2 py-0.5 rounded-full">客變至入住</span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+        <div class="text-xs font-medium text-slate-500">專案起訖跨度</div>
+        <div id="statDateRange" class="mt-1 text-sm sm:text-base font-bold text-slate-800 truncate">-</div>
+        <div id="statTotalDays" class="text-xs text-slate-500 mt-0.5">總跨度 0 天</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+        <div class="text-xs font-medium text-slate-500">整體平均進度</div>
+        <div class="mt-1 flex items-center gap-2.5">
+          <span id="statAvgProgress" class="text-2xl font-bold text-teal-700">0%</span>
+          <div class="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div id="statProgressBar" class="h-full bg-teal-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+        <div class="text-xs font-medium text-slate-500">木作與系統櫃關鍵期</div>
+        <div id="statCabinetWindow" class="mt-1 text-sm sm:text-base font-bold text-indigo-800 truncate">-</div>
+        <div class="text-xs text-slate-500 mt-0.5">點選工項可快速定位或編輯</div>
+      </div>
+    </section>
+
+    <!-- 工具列：階段篩選、檢視縮放、回到今天、圖例說明 -->
+    <section class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 no-print">
+      <!-- 左側：階段篩選按鈕 -->
+      <div class="flex flex-wrap items-center gap-1.5" id="phaseFilterGroup">
+        <span class="text-xs font-semibold text-slate-500 mr-1">階段篩選：</span>
+        <button data-phase="ALL" type="button" class="phase-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-white transition cursor-pointer">
+          全部階段
+        </button>
+        <button data-phase="客變與交屋" type="button" class="phase-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition cursor-pointer">
+          ● 客變與交屋
+        </button>
+        <button data-phase="基礎與保護" type="button" class="phase-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-teal-50 text-teal-800 hover:bg-teal-100 border border-teal-200 transition cursor-pointer">
+          ● 基礎與保護
+        </button>
+        <button data-phase="木作與系統櫃" type="button" class="phase-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-800 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer">
+          ● 木作與系統櫃
+        </button>
+        <button data-phase="收尾與入住" type="button" class="phase-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-50 text-orange-800 hover:bg-orange-100 border border-orange-200 transition cursor-pointer">
+          ● 收尾與入住
+        </button>
+      </div>
+
+      <!-- 右側：時間軸縮放切換與「回到今天」 -->
+      <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+        <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/70" id="zoomGroup">
+          <button data-zoom="day" type="button" class="zoom-btn px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer">
+            日檢視
+          </button>
+          <button data-zoom="week" type="button" class="zoom-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-2xs transition cursor-pointer">
+            週檢視
+          </button>
+          <button data-zoom="month" type="button" class="zoom-btn px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer">
+            月檢視
+          </button>
+        </div>
+
+        <button
+          id="btnScrollToday"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
+        >
+          <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+          回到今天
+        </button>
+      </div>
+    </section>
+
+    <!-- 甘特圖主容器（左側任務清單 + 右側可拖拉時間軸） -->
+    <section class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <div class="flex flex-col lg:flex-row relative">
+        <!-- 左側工項清單面板 -->
+        <div class="w-full lg:w-[430px] xl:w-[460px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 bg-white z-20 flex flex-col">
+          <!-- 左側表頭 -->
+          <div class="h-[60px] px-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs font-bold text-slate-600">
+            <span>工項名稱 / 負責單位</span>
+            <div class="flex items-center gap-4 pr-1">
+              <span class="w-12 text-center">工期</span>
+              <span class="w-14 text-right">進度</span>
+              <span class="w-12 text-center no-print">操作</span>
+            </div>
+          </div>
+
+          <!-- 左側工項列容器 -->
+          <div id="taskListBody" class="divide-y divide-slate-100 overflow-y-auto max-h-[560px]">
+            <!-- 動態渲染工項列 -->
+          </div>
+        </div>
+
+        <!-- 右側甘特圖時間軸面板 -->
+        <div class="flex-1 min-w-0 relative bg-white flex flex-col">
+          <div
+            id="ganttScrollContainer"
+            class="overflow-x-auto overflow-y-auto max-h-[560px] relative select-none"
+          >
+            <div id="ganttCanvas" class="relative">
+              <!-- 時間軸表頭 -->
+              <div id="timelineHeader" class="h-[60px] sticky top-0 z-20 bg-slate-50 border-b border-slate-200"></div>
+              <!-- 甘特圖網格與甘特條 -->
+              <div id="timelineBody" class="relative"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部操作提示與階段色票圖例 -->
+      <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-2 text-xs text-slate-600">
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="font-semibold text-slate-700">操作技巧：</span>
+          <span>• 拖曳色塊中間：平移起訖日（天數不變）</span>
+          <span>• 拖曳色塊左右邊緣：調整開始日或結束日</span>
+          <span>• 點擊左側工項或「編輯」：修改進度、單位與備註</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 shrink-0">
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-amber-600"></span>客變與交屋</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-teal-600"></span>基礎與保護</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-indigo-600"></span>木作與系統櫃</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-orange-600"></span>收尾與入住</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 拖拉時跟隨游標的即時日期與工期提示徽章 -->
+  <div
+    id="dragTooltip"
+    class="fixed z-50 pointer-events-none hidden bg-slate-900/95 text-white text-xs rounded-xl px-3 py-2 shadow-xl border border-slate-700/80 backdrop-blur-xs"
+  >
+    <div id="dragTooltipTitle" class="font-bold text-amber-300 mb-0.5"></div>
+    <div id="dragTooltipDates" class="font-mono text-[11px]"></div>
+    <div id="dragTooltipDuration" class="text-[11px] text-slate-300 mt-0.5"></div>
+  </div>
+
+  <!-- 新增 / 編輯工項 Modal -->
+  <div
+    id="taskModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 no-print"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalTitle"
+  >
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <h2 id="modalTitle" class="text-base font-bold text-slate-800">新增裝潢工項</h2>
+        <button
+          id="btnCloseModal"
+          type="button"
+          class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer"
+          aria-label="關閉視窗"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="taskForm" class="p-5 space-y-4">
+        <input type="hidden" id="taskIdInput" />
+
+        <div>
+          <label for="taskNameInput" class="block text-xs font-bold text-slate-700 mb-1">
+            工項名稱 <span class="text-rose-500">*</span>
+          </label>
+          <input
+            id="taskNameInput"
+            type="text"
+            required
+            placeholder="例如：系統櫃丈量與進場安裝"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="taskPhaseInput" class="block text-xs font-bold text-slate-700 mb-1">
+              所屬階段
+            </label>
+            <select
+              id="taskPhaseInput"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+            >
+              <option value="客變與交屋">客變與交屋</option>
+              <option value="基礎與保護">基礎與保護</option>
+              <option value="木作與系統櫃">木作與系統櫃</option>
+              <option value="收尾與入住">收尾與入住</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="taskOwnerInput" class="block text-xs font-bold text-slate-700 mb-1">
+              負責單位 / 廠商
+            </label>
+            <input
+              id="taskOwnerInput"
+              type="text"
+              placeholder="例如：系統櫃廠商 / 室內設計師"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="taskStartInput" class="block text-xs font-bold text-slate-700 mb-1">
+              開始日期 <span class="text-rose-500">*</span>
+            </label>
+            <input
+              id="taskStartInput"
+              type="date"
+              required
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+            />
+          </div>
+
+          <div>
+            <label for="taskEndInput" class="block text-xs font-bold text-slate-700 mb-1">
+              結束日期 <span class="text-rose-500">*</span>
+            </label>
+            <input
+              id="taskEndInput"
+              type="date"
+              required
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+            />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="taskProgressInput" class="text-xs font-bold text-slate-700">
+              完成進度
+            </label>
+            <span id="taskProgressLabel" class="text-xs font-bold text-amber-700">0%</span>
+          </div>
+          <input
+            id="taskProgressInput"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            value="0"
+            class="w-full accent-amber-700 cursor-pointer"
+          />
+        </div>
+
+        <div>
+          <label for="taskNoteInput" class="block text-xs font-bold text-slate-700 mb-1">
+            施工重點 / 備註
+          </label>
+          <textarea
+            id="taskNoteInput"
+            rows="2"
+            placeholder="記錄客變圖面確認、板材型號、管線點位或進場注意事項..."
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+          ></textarea>
+        </div>
+
+        <div id="modalErrorMsg" class="text-xs font-medium text-rose-600 hidden"></div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+          <button
+            id="btnCancelModal"
+            type="button"
+            class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+          >
+            取消
+          </button>
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-xl text-sm font-semibold bg-amber-700 hover:bg-amber-800 text-white shadow-sm transition cursor-pointer"
+          >
+            儲存工項
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 確認重置 Modal（取代原生 confirm） -->
+  <div
+    id="confirmModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 no-print"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <h3 class="text-base font-bold text-slate-800">還原為預設範例時程？</h3>
+      <p class="text-sm text-slate-600 leading-relaxed">
+        這將會覆蓋目前您在瀏覽器中調整的日期與工項內容，並還原為預設的預售屋客變到裝潢進場範例。
+      </p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button
+          id="btnCancelReset"
+          type="button"
+          class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+        >
+          保留目前資料
+        </button>
+        <button
+          id="btnConfirmReset"
+          type="button"
+          class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition cursor-pointer"
+        >
+          確認還原
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 預售屋客變與裝潢進場甘特圖規劃工具 - 核心邏輯
+     * =========================================================================
+     * 架構說明：
+     * 1. 狀態管理（State）：儲存所有工項、目前篩選階段、時間軸縮放等級、選取工項 ID。
+     * 2. 日期與時間軸引擎：以每日毫秒數為基準計算偏移量、跨度天數與像素寬度。
+     * 3. 拖拉互動引擎：支援甘特條平移（move）與左右邊緣縮放（resize-left / resize-right），
+     *    並提供即時浮動提示徽章與自動儲存至 localStorage。
+     * 4. 渲染與事件綁定：同步更新統計卡片、左側工項清單、右側甘特圖與 Modal 表單。
+     * =========================================================================
+     */
+
+    const STORAGE_KEY = 'presale_renovation_gantt_v1';
+    const MS_PER_DAY = 24 * 60 * 60 * 1000;
+    const ROW_HEIGHT = 56;
+
+    // 階段色彩設定對應表
+    const PHASE_STYLES = {
+      '客變與交屋': {
+        barBg: 'bg-amber-600',
+        progressBg: 'bg-amber-800/45',
+        badgeBg: 'bg-amber-100 text-amber-800 border-amber-200',
+        dotBg: 'bg-amber-600',
+      },
+      '基礎與保護': {
+        barBg: 'bg-teal-600',
+        progressBg: 'bg-teal-900/35',
+        badgeBg: 'bg-teal-100 text-teal-800 border-teal-200',
+        dotBg: 'bg-teal-600',
+      },
+      '木作與系統櫃': {
+        barBg: 'bg-indigo-600',
+        progressBg: 'bg-indigo-950/35',
+        badgeBg: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+        dotBg: 'bg-indigo-600',
+      },
+      '收尾與入住': {
+        barBg: 'bg-orange-600',
+        progressBg: 'bg-orange-950/35',
+        badgeBg: 'bg-orange-100 text-orange-800 border-orange-200',
+        dotBg: 'bg-orange-600',
+      },
+    };
+
+    // 依今天日期動態建立合理且貼近當下的預售屋客變到裝潢進場預設範例
+    function buildDefaultTasks() {
+      const base = new Date();
+      base.setHours(0, 0, 0, 0);
+
+      // 輔助函式：以今天為基準往後推算天數
+      const offsetDate = (daysFromToday) => {
+        const d = new Date(base.getTime() + daysFromToday * MS_PER_DAY);
+        return formatDateISO(d);
+      };
+
+      return [
+        {
+          id: 'task-1',
+          name: '建商客變通知與格局需求盤點',
+          phase: '客變與交屋',
+          start: offsetDate(-25),
+          end: offsetDate(-12),
+          progress: 100,
+          owner: '屋主 / 室內設計師',
+          note: '確認隔間牆、插座迴路、給排水點位與廚衛配置需求。',
+        },
+        {
+          id: 'task-2',
+          name: '客變圖面定稿與建商簽認',
+          phase: '客變與交屋',
+          start: offsetDate(-11),
+          end: offsetDate(2),
+          progress: 85,
+          owner: '建商工務 / 設計師',
+          note: '完成水電、泥作、弱電客變圖說並簽署確認單與找補明細。',
+        },
+        {
+          id: 'task-3',
+          name: '建商施工與通知交屋',
+          phase: '客變與交屋',
+          start: offsetDate(3),
+          end: offsetDate(24),
+          progress: 40,
+          owner: '建商營造團隊',
+          note: '追蹤主體工程完工、使照取得與正式交屋通知時程。',
+        },
+        {
+          id: 'task-4',
+          name: '交屋驗屋與缺失複驗',
+          phase: '客變與交屋',
+          start: offsetDate(25),
+          end: offsetDate(35),
+          progress: 0,
+          owner: '屋主 / 驗屋團隊',
+          note: '檢查牆地坪平整度、防水測試、門窗氣密與水電機能，確認複驗完成。',
+        },
+        {
+          id: 'task-5',
+          name: '全室地面與電梯保護工程',
+          phase: '基礎與保護',
+          start: offsetDate(36),
+          end: offsetDate(40),
+          progress: 0,
+          owner: '保護工程師傅',
+          note: '公共梯廳、大門及全室地坪鋪設緩衝板與PP板，避免搬運刮傷。',
+        },
+        {
+          id: 'task-6',
+          name: '水電配管與泥作工程',
+          phase: '基礎與保護',
+          start: offsetDate(41),
+          end: offsetDate(56),
+          progress: 0,
+          owner: '水電 / 泥作工程團隊',
+          note: '新增迴路、網路線佈線、局部打除/砌磚、防水層試水與地坪找平。',
+        },
+        {
+          id: 'task-7',
+          name: '木作工程進場與施作',
+          phase: '木作與系統櫃',
+          start: offsetDate(57),
+          end: offsetDate(74),
+          progress: 0,
+          owner: '木作師傅團隊',
+          note: '天花板封板、窗簾盒、造型牆面、木作櫃體骨架與門片調整。',
+        },
+        {
+          id: 'task-8',
+          name: '系統櫃丈量與進場安裝',
+          phase: '木作與系統櫃',
+          start: offsetDate(68),
+          end: offsetDate(80),
+          progress: 0,
+          owner: '系統櫃工程團隊',
+          note: '木作完成基準面後精準複丈、板材進場組裝、五金鉸鏈與門板調校。',
+        },
+        {
+          id: 'task-9',
+          name: '油漆 / 壁紙 / 燈具 / 廚衛收尾',
+          phase: '收尾與入住',
+          start: offsetDate(81),
+          end: offsetDate(92),
+          progress: 0,
+          owner: '油漆 / 水電 / 廚衛廠商',
+          note: '批土打磨、全室面漆、嵌燈與主燈安裝、龍頭與衛浴配件收尾。',
+        },
+        {
+          id: 'task-10',
+          name: '細清 / 除甲醛 / 冷氣家電進場入住',
+          phase: '收尾與入住',
+          start: offsetDate(93),
+          end: offsetDate(102),
+          progress: 0,
+          owner: '清潔團隊 / 屋主',
+          note: '裝潢細清、光觸媒/除甲醛、冷氣與冰箱洗衣機定位，正式入住。',
+        },
+      ];
+    }
+
+    // 應用程式狀態
+    const state = {
+      tasks: [],
+      phaseFilter: 'ALL',
+      zoom: 'week', // 'day' | 'week' | 'month'
+      selectedTaskId: null,
+      drag: null, // 拖拉狀態物件
+      pendingReset: false,
+    };
+
+    // DOM 元素參照
+    const dom = {
+      taskListBody: document.getElementById('taskListBody'),
+      ganttScrollContainer: document.getElementById('ganttScrollContainer'),
+      ganttCanvas: document.getElementById('ganttCanvas'),
+      timelineHeader: document.getElementById('timelineHeader'),
+      timelineBody: document.getElementById('timelineBody'),
+      dragTooltip: document.getElementById('dragTooltip'),
+      dragTooltipTitle: document.getElementById('dragTooltipTitle'),
+      dragTooltipDates: document.getElementById('dragTooltipDates'),
+      dragTooltipDuration: document.getElementById('dragTooltipDuration'),
+      statTotalTasks: document.getElementById('statTotalTasks'),
+      statDateRange: document.getElementById('statDateRange'),
+      statTotalDays: document.getElementById('statTotalDays'),
+      statAvgProgress: document.getElementById('statAvgProgress'),
+      statProgressBar: document.getElementById('statProgressBar'),
+      statCabinetWindow: document.getElementById('statCabinetWindow'),
+      taskModal: document.getElementById('taskModal'),
+      modalTitle: document.getElementById('modalTitle'),
+      taskForm: document.getElementById('taskForm'),
+      taskIdInput: document.getElementById('taskIdInput'),
+      taskNameInput: document.getElementById('taskNameInput'),
+      taskPhaseInput: document.getElementById('taskPhaseInput'),
+      taskOwnerInput: document.getElementById('taskOwnerInput'),
+      taskStartInput: document.getElementById('taskStartInput'),
+      taskEndInput: document.getElementById('taskEndInput'),
+      taskProgressInput: document.getElementById('taskProgressInput'),
+      taskProgressLabel: document.getElementById('taskProgressLabel'),
+      taskNoteInput: document.getElementById('taskNoteInput'),
+      modalErrorMsg: document.getElementById('modalErrorMsg'),
+      confirmModal: document.getElementById('confirmModal'),
+      toastContainer: document.getElementById('toastContainer'),
+      importJsonInput: document.getElementById('importJsonInput'),
+    };
+
+    // =========================================================================
+    // 日期工具函式
+    // =========================================================================
+
+    function parseDateISO(str) {
+      const parts = String(str).split('-').map(Number);
+      if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+      return new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
+    }
+
+    function formatDateISO(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatShortDate(date) {
+      return `${date.getMonth() + 1}/${date.getDate()}`;
+    }
+
+    function addDays(date, days) {
+      return new Date(date.getTime() + days * MS_PER_DAY);
+    }
+
+    // 計算包含首尾日的工期天數（例如 12/01 ~ 12/01 為 1 天；12/01 ~ 12/05 為 5 天）
+    function calcDurationDays(startStr, endStr) {
+      const s = parseDateISO(startStr);
+      const e = parseDateISO(endStr);
+      if (!s || !e) return 1;
+      const diff = Math.round((e.getTime() - s.getTime()) / MS_PER_DAY) + 1;
+      return Math.max(1, diff);
+    }
+
+    // 取得每日像素寬度（依縮放層級）
+    function getDayWidth() {
+      if (state.zoom === 'day') return 42;
+      if (state.zoom === 'month') return 14;
+      return 26; // week 預設每格日寬度
+    }
+
+    // =========================================================================
+    // 資料儲存與載入
+    // =========================================================================
+
+    function loadTasks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          state.tasks = buildDefaultTasks();
+          saveTasks();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          state.tasks = parsed;
+        } else {
+          state.tasks = buildDefaultTasks();
+        }
+      } catch (err) {
+        console.error('讀取 localStorage 失敗：', err);
+        state.tasks = buildDefaultTasks();
+        showToast('無法讀取本機儲存紀錄，已載入預設範例', 'warning');
+      }
+    }
+
+    function saveTasks() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.tasks));
+      } catch (err) {
+        console.error('儲存 localStorage 失敗：', err);
+        showToast('瀏覽器儲存空間不足，變更僅保留於目前頁面', 'warning');
+      }
+    }
+
+    // =========================================================================
+    // 通知提示（Toast）
+    // =========================================================================
+
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      const colorMap = {
+        info: 'bg-slate-800 text-white border-slate-700',
+        success: 'bg-teal-700 text-white border-teal-600',
+        warning: 'bg-amber-700 text-white border-amber-600',
+        error: 'bg-rose-700 text-white border-rose-600',
+      };
+      toast.className = `px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium shadow-lg border ${
+        colorMap[type] || colorMap.info
+      } transition-all duration-300`;
+      toast.textContent = message;
+      dom.toastContainer.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    // =========================================================================
+    // 篩選與統計計算
+    // =========================================================================
+
+    function getFilteredTasks() {
+      if (state.phaseFilter === 'ALL') return state.tasks;
+      return state.tasks.filter((t) => t.phase === state.phaseFilter);
+    }
+
+    function updateSummaryStats() {
+      const list = state.tasks;
+      dom.statTotalTasks.textContent = `${list.length} 項`;
+
+      if (list.length === 0) {
+        dom.statDateRange.textContent = '尚無工項';
+        dom.statTotalDays.textContent = '總跨度 0 天';
+        dom.statAvgProgress.textContent = '0%';
+        dom.statProgressBar.style.width = '0%';
+        dom.statCabinetWindow.textContent = '尚未排定';
+        return;
+      }
+
+      let minDate = parseDateISO(list[0].start);
+      let maxDate = parseDateISO(list[0].end);
+      let sumProgress = 0;
+
+      list.forEach((t) => {
+        const s = parseDateISO(t.start);
+        const e = parseDateISO(t.end);
+        if (s && (!minDate || s < minDate)) minDate = s;
+        if (e && (!maxDate || e > maxDate)) maxDate = e;
+        sumProgress += Number(t.progress) || 0;
+      });
+
+      const spanDays = Math.max(1, Math.round((maxDate - minDate) / MS_PER_DAY) + 1);
+      dom.statDateRange.textContent = `${formatDateISO(minDate)} ～ ${formatDateISO(maxDate)}`;
+      dom.statTotalDays.textContent = `全程跨度 ${spanDays} 天`;
+
+      const avg = Math.round(sumProgress / list.length);
+      dom.statAvgProgress.textContent = `${avg}%`;
+      dom.statProgressBar.style.width = `${avg}%`;
+
+      // 找出木作與系統櫃區間
+      const cabTasks = list.filter((t) => t.phase === '木作與系統櫃');
+      if (cabTasks.length > 0) {
+        let cabStart = parseDateISO(cabTasks[0].start);
+        let cabEnd = parseDateISO(cabTasks[0].end);
+        cabTasks.forEach((t) => {
+          const s = parseDateISO(t.start);
+          const e = parseDateISO(t.end);
+          if (s < cabStart) cabStart = s;
+          if (e > cabEnd) cabEnd = e;
+        });
+        dom.statCabinetWindow.textContent = `${formatShortDate(cabStart)} ～ ${formatShortDate(cabEnd)}`;
+      } else {
+        dom.statCabinetWindow.textContent = '無木作/系統櫃工項';
+      }
+    }
+
+    // =========================================================================
+    // 時間軸範圍計算
+    // =========================================================================
+
+    function getTimelineBounds(tasks) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      if (tasks.length === 0) {
+        const start = addDays(today, -14);
+        const end = addDays(today, 90);
+        return { start, end, totalDays: Math.round((end - start) / MS_PER_DAY) + 1 };
+      }
+
+      let minD = today;
+      let maxD = today;
+
+      tasks.forEach((t) => {
+        const s = parseDateISO(t.start);
+        const e = parseDateISO(t.end);
+        if (s && s < minD) minD = s;
+        if (e && e > maxD) maxD = e;
+      });
+
+      // 前後留白緩衝天數，方便拖拉延伸
+      const start = addDays(minD, -10);
+      const end = addDays(maxD, 25);
+      const totalDays = Math.max(30, Math.round((end - start) / MS_PER_DAY) + 1);
+      return { start, end, totalDays };
+    }
+
+    // =========================================================================
+    // 渲染左側清單與右側甘特圖
+    // =========================================================================
+
+    function renderAll() {
+      updateSummaryStats();
+      const visibleTasks = getFilteredTasks();
+      renderTaskList(visibleTasks);
+      renderGanttChart(visibleTasks);
+    }
+
+    function renderTaskList(tasks) {
+      dom.taskListBody.innerHTML = '';
+
+      if (tasks.length === 0) {
+        dom.taskListBody.innerHTML = `
+          <div class="p-8 text-center text-slate-400 text-sm">
+            此階段目前沒有工項，點擊上方「新增工項」建立排程。
+          </div>
+        `;
+        return;
+      }
+
+      tasks.forEach((task) => {
+        const duration = calcDurationDays(task.start, task.end);
+        const style = PHASE_STYLES[task.phase] || PHASE_STYLES['客變與交屋'];
+        const isSelected = task.id === state.selectedTaskId;
+
+        const row = document.createElement('div');
+        row.style.height = `${ROW_HEIGHT}px`;
+        row.className = `px-4 flex items-center justify-between gap-2 hover:bg-slate-50/90 transition cursor-pointer ${
+          isSelected ? 'task-row-selected' : ''
+        }`;
+        row.dataset.taskId = task.id;
+
+        row.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full shrink-0 ${style.dotBg}"></span>
+              <span class="text-sm font-semibold text-slate-800 truncate" title="${escapeHtml(task.name)}">
+                ${escapeHtml(task.name)}
+              </span>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5 pl-3.5 truncate">
+              <span class="px-1.5 py-0.2 rounded border text-[10px] font-medium ${style.badgeBg}">${escapeHtml(task.phase)}</span>
+              <span class="truncate">${escapeHtml(task.owner || '未指定單位')}</span>
+              <span class="hidden sm:inline text-slate-400">(${formatShortDate(parseDateISO(task.start))} - ${formatShortDate(parseDateISO(task.end))})</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 shrink-0">
+            <span class="w-12 text-center text-xs font-semibold text-slate-700 bg-slate-100 py-1 rounded-lg">
+              ${duration}天
+            </span>
+            <span class="w-14 text-right text-xs font-bold ${
+              task.progress === 100 ? 'text-teal-700' : 'text-slate-700'
+            }">${task.progress}%</span>
+            <div class="flex items-center gap-1 no-print">
+              <button
+                type="button"
+                class="btn-edit-task p-1.5 rounded-lg text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition cursor-pointer"
+                title="編輯工項"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="btn-delete-task p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                title="刪除工項"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+
+        // 點擊工項列：選取並捲動至該甘特條
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('.btn-edit-task') || e.target.closest('.btn-delete-task')) return;
+          state.selectedTaskId = task.id;
+          renderAll();
+          scrollToTaskBar(task.id);
+        });
+
+        row.querySelector('.btn-edit-task').addEventListener('click', (e) => {
+          e.stopPropagation();
+          openTaskModal(task);
+        });
+
+        row.querySelector('.btn-delete-task').addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteTask(task.id);
+        });
+
+        dom.taskListBody.appendChild(row);
+      });
+    }
+
+    function renderGanttChart(tasks) {
+      const dayWidth = getDayWidth();
+      const bounds = getTimelineBounds(tasks);
+      const canvasWidth = bounds.totalDays * dayWidth;
+      const bodyHeight = Math.max(tasks.length * ROW_HEIGHT, ROW_HEIGHT * 4);
+
+      dom.ganttCanvas.style.width = `${canvasWidth}px`;
+      dom.timelineHeader.style.width = `${canvasWidth}px`;
+      dom.timelineBody.style.width = `${canvasWidth}px`;
+      dom.timelineBody.style.height = `${bodyHeight}px`;
+
+      // 1. 渲染時間軸表頭
+      dom.timelineHeader.innerHTML = '';
+      const headerFrag = document.createDocumentFragment();
+
+      for (let i = 0; i < bounds.totalDays; i++) {
+        const current = addDays(bounds.start, i);
+        const left = i * dayWidth;
+        const isWeekend = current.getDay() === 0 || current.getDay() === 6;
+        const isMonthStart = current.getDate() === 1 || i === 0;
+
+        // 依縮放模式顯示日期刻度
+        let showLabel = false;
+        let labelText = '';
+        if (state.zoom === 'day') {
+          showLabel = true;
+          labelText = `${current.getMonth() + 1}/${current.getDate()}`;
+        } else if (state.zoom === 'week') {
+          showLabel = current.getDay() === 1 || i === 0;
+          labelText = `${current.getMonth() + 1}/${current.getDate()}`;
+        } else {
+          // month 檢視：每月 1 號或每 7 天顯示
+          showLabel = current.getDate() === 1 || i === 0;
+          labelText = `${current.getFullYear()}/${current.getMonth() + 1}月`;
+        }
+
+        const cell = document.createElement('div');
+        cell.style.left = `${left}px`;
+        cell.style.width = `${dayWidth}px`;
+        cell.className = `absolute top-0 bottom-0 border-r border-slate-200/70 flex flex-col justify-between py-1.5 px-1 text-[11px] ${
+          isWeekend ? 'bg-slate-100/70' : ''
+        } ${isMonthStart ? 'border-l-2 border-l-amber-500/50' : ''}`;
+
+        if (showLabel) {
+          cell.innerHTML = `
+            <span class="font-bold text-slate-700 whitespace-nowrap">${labelText}</span>
+            <span class="text-[10px] text-slate-400">${
+              state.zoom === 'day'
+                ? ['日', '一', '二', '三', '四', '五', '六'][current.getDay()]
+                : ''
+            }</span>
+          `;
+        }
+        headerFrag.appendChild(cell);
+      }
+      dom.timelineHeader.appendChild(headerFrag);
+
+      // 2. 渲染甘特圖背景垂直網格與橫向列線
+      dom.timelineBody.innerHTML = '';
+      const bodyFrag = document.createDocumentFragment();
+
+      for (let i = 0; i < bounds.totalDays; i++) {
+        const current = addDays(bounds.start, i);
+        const isWeekend = current.getDay() === 0 || current.getDay() === 6;
+        if (isWeekend) {
+          const weekendCol = document.createElement('div');
+          weekendCol.style.left = `${i * dayWidth}px`;
+          weekendCol.style.width = `${dayWidth}px`;
+          weekendCol.style.height = `${bodyHeight}px`;
+          weekendCol.className = 'absolute top-0 bg-slate-100/55 pointer-events-none';
+          bodyFrag.appendChild(weekendCol);
+        }
+      }
+
+      tasks.forEach((_, idx) => {
+        const line = document.createElement('div');
+        line.style.top = `${(idx + 1) * ROW_HEIGHT}px`;
+        line.className = 'absolute left-0 right-0 border-b border-slate-100 pointer-events-none';
+        bodyFrag.appendChild(line);
+      });
+
+      // 3. 繪製「今天」基準線
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const todayOffsetDays = Math.round((today - bounds.start) / MS_PER_DAY);
+      if (todayOffsetDays >= 0 && todayOffsetDays <= bounds.totalDays) {
+        const todayX = todayOffsetDays * dayWidth + dayWidth / 2;
+        const todayLine = document.createElement('div');
+        todayLine.id = 'todayMarkerLine';
+        todayLine.style.left = `${todayX}px`;
+        todayLine.style.height = `${bodyHeight}px`;
+        todayLine.className = 'absolute top-0 w-0.5 bg-rose-500/80 z-10 pointer-events-none';
+        todayLine.innerHTML = `
+          <span class=" -translate-x-1/2 inline-block px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold shadow-xs whitespace-nowrap">
+            今天
+          </span>
+        `;
+        bodyFrag.appendChild(todayLine);
+      }
+
+      // 4. 繪製每條工項的甘特條（支援平移與左右縮放）
+      tasks.forEach((task, rowIndex) => {
+        const sDate = parseDateISO(task.start);
+        const eDate = parseDateISO(task.end);
+        const startOffsetDays = Math.round((sDate - bounds.start) / MS_PER_DAY);
+        const durationDays = calcDurationDays(task.start, task.end);
+
+        const barLeft = startOffsetDays * dayWidth;
+        const barWidth = Math.max(durationDays * dayWidth, dayWidth);
+        const barTop = rowIndex * ROW_HEIGHT + 11;
+        const barHeight = ROW_HEIGHT - 22;
+
+        const phaseStyle = PHASE_STYLES[task.phase] || PHASE_STYLES['客變與交屋'];
+        const isSelected = task.id === state.selectedTaskId;
+
+        const bar = document.createElement('div');
+        bar.dataset.taskId = task.id;
+        bar.style.left = `${barLeft}px`;
+        bar.style.top = `${barTop}px`;
+        bar.style.width = `${barWidth}px`;
+        bar.style.height = `${barHeight}px`;
+        bar.className = `gantt-bar absolute rounded-xl ${phaseStyle.barBg} text-white shadow-xs flex items-center overflow-visible cursor-grab z-10 ${
+          isSelected ? 'ring-2 ring-offset-2 ring-slate-800' : ''
+        }`;
+
+        // 內部進度填充層
+        const progressFill = document.createElement('div');
+        progressFill.style.width = `${Math.min(100, Math.max(0, task.progress))}%`;
+        progressFill.className = `h-full rounded-xl ${phaseStyle.progressBg} pointer-events-none transition-all duration-200`;
+        bar.appendChild(progressFill);
+
+        // 甘特條文字標籤
+        const label = document.createElement('div');
+        label.className = 'absolute inset-0 px-3 flex items-center justify-between gap-2 pointer-events-none';
+        label.innerHTML = `
+          <span class="text-xs font-semibold truncate drop-shadow-2xs">${escapeHtml(task.name)}</span>
+          <span class="text-[11px] font-mono font-semibold shrink-0 opacity-95">${durationDays}d</span>
+        `;
+        bar.appendChild(label);
+
+        // 左側縮放把手（調整開始日期）
+        const leftHandle = document.createElement('div');
+        leftHandle.className = 'resize-handle resize-handle-left';
+        leftHandle.title = '拖曳調整開始日期';
+        bar.appendChild(leftHandle);
+
+        // 右側縮放把手（調整結束日期）
+        const rightHandle = document.createElement('div');
+        rightHandle.className = 'resize-handle resize-handle-right';
+        rightHandle.title = '拖曳調整結束日期';
+        bar.appendChild(rightHandle);
+
+        // 綁定拖拉事件：判斷是縮放左側、縮放右側或整體平移
+        bar.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          e.stopPropagation();
+
+          let mode = 'move';
+          if (e.target === leftHandle) mode = 'resize-left';
+          else if (e.target === rightHandle) mode = 'resize-right';
+
+          state.selectedTaskId = task.id;
+          state.drag = {
+            taskId: task.id,
+            mode,
+            startX: e.clientX,
+            origStart: task.start,
+            origEnd: task.end,
+            previewStart: task.start,
+            previewEnd: task.end,
+            barEl: bar,
+          };
+
+          bar.setPointerCapture(e.pointerId);
+          bar.classList.add('is-dragging');
+          updateDragTooltip(e.clientX, e.clientY, task, task.start, task.end);
+        });
+
+        bar.addEventListener('pointermove', (e) => {
+          if (!state.drag || state.drag.taskId !== task.id) return;
+          const deltaX = e.clientX - state.drag.startX;
+          const deltaDays = Math.round(deltaX / getDayWidth());
+
+          const origStartDate = parseDateISO(state.drag.origStart);
+          const origEndDate = parseDateISO(state.drag.origEnd);
+
+          let nextStart = origStartDate;
+          let nextEnd = origEndDate;
+
+          if (state.drag.mode === 'move') {
+            nextStart = addDays(origStartDate, deltaDays);
+            nextEnd = addDays(origEndDate, deltaDays);
+          } else if (state.drag.mode === 'resize-right') {
+            nextEnd = addDays(origEndDate, deltaDays);
+            if (nextEnd < origStartDate) {
+              nextEnd = new Date(origStartDate.getTime());
+            }
+          } else if (state.drag.mode === 'resize-left') {
+            nextStart = addDays(origStartDate, deltaDays);
+            if (nextStart > origEndDate) {
+              nextStart = new Date(origEndDate.getTime());
+            }
+          }
+
+          const nextStartISO = formatDateISO(nextStart);
+          const nextEndISO = formatDateISO(nextEnd);
+          state.drag.previewStart = nextStartISO;
+          state.drag.previewEnd = nextEndISO;
+
+          // 即時更新視覺位置與寬度
+          const newStartOffset = Math.round((nextStart - bounds.start) / MS_PER_DAY);
+          const newDuration = calcDurationDays(nextStartISO, nextEndISO);
+          bar.style.left = `${newStartOffset * getDayWidth()}px`;
+          bar.style.width = `${Math.max(newDuration * getDayWidth(), getDayWidth())}px`;
+          label.innerHTML = `
+            <span class="text-xs font-semibold truncate drop-shadow-2xs">${escapeHtml(task.name)}</span>
+            <span class="text-[11px] font-mono font-semibold shrink-0 opacity-95">${newDuration}d</span>
+          `;
+
+          updateDragTooltip(e.clientX, e.clientY, task, nextStartISO, nextEndISO);
+        });
+
+        const finishDrag = (e) => {
+          if (!state.drag || state.drag.taskId !== task.id) return;
+          const { previewStart, previewEnd, origStart, origEnd } = state.drag;
+          bar.classList.remove('is-dragging');
+          hideDragTooltip();
+          state.drag = null;
+
+          // 若日期有變動，寫入狀態並儲存
+          if (previewStart !== origStart || previewEnd !== origEnd) {
+            const target = state.tasks.find((item) => item.id === task.id);
+            if (target) {
+              target.start = previewStart;
+              target.end = previewEnd;
+              saveTasks();
+              const days = calcDurationDays(previewStart, previewEnd);
+              showToast(`「${target.name}」已更新為 ${previewStart} ～ ${previewEnd}（${days}天）`, 'success');
+            }
+          }
+          renderAll();
+        };
+
+        bar.addEventListener('pointerup', finishDrag);
+        bar.addEventListener('pointercancel', finishDrag);
+
+        // 雙擊甘特條可快速開啟編輯視窗
+        bar.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          openTaskModal(task);
+        });
+
+        bodyFrag.appendChild(bar);
+      });
+
+      dom.timelineBody.appendChild(bodyFrag);
+    }
+
+    function updateDragTooltip(clientX, clientY, task, startISO, endISO) {
+      const days = calcDurationDays(startISO, endISO);
+      dom.dragTooltipTitle.textContent = task.name;
+      dom.dragTooltipDates.textContent = `${startISO} ～ ${endISO}`;
+      dom.dragTooltipDuration.textContent = `工期：${days} 天`;
+      dom.dragTooltip.classList.remove('hidden');
+
+      // 防止提示框超出視窗右緣或下緣
+      const offsetX = 16;
+      const offsetY = 16;
+      const maxX = window.innerWidth - 230;
+      const maxY = window.innerHeight - 95;
+      const x = Math.min(clientX + offsetX, Math.max(12, maxX));
+      const y = Math.min(clientY + offsetY, Math.max(12, maxY));
+
+      dom.dragTooltip.style.left = `${x}px`;
+      dom.dragTooltip.style.top = `${y}px`;
+    }
+
+    function hideDragTooltip() {
+      dom.dragTooltip.classList.add('hidden');
+    }
+
+    function scrollToToday() {
+      const todayLine = document.getElementById('todayMarkerLine');
+      if (!todayLine) {
+        showToast('「今天」超出目前時間軸範圍', 'info');
+        return;
+      }
+      const lineLeft = parseFloat(todayLine.style.left) || 0;
+      const containerWidth = dom.ganttScrollContainer.clientWidth;
+      dom.ganttScrollContainer.scrollTo({
+        left: Math.max(0, lineLeft - containerWidth * 0.35),
+        behavior: 'smooth',
+      });
+    }
+
+    function scrollToTaskBar(taskId) {
+      const bar = dom.timelineBody.querySelector(`.gantt-bar[data-task-id="${taskId}"]`);
+      if (!bar) return;
+      const left = parseFloat(bar.style.left) || 0;
+      const containerWidth = dom.ganttScrollContainer.clientWidth;
+      dom.ganttScrollContainer.scrollTo({
+        left: Math.max(0, left - 60),
+        behavior: 'smooth',
+      });
+    }
+
+    // =========================================================================
+    // 新增 / 編輯 / 刪除工項 Modal 邏輯
+    // =========================================================================
+
+    function openTaskModal(task = null) {
+      dom.modalErrorMsg.classList.add('hidden');
+      dom.modalErrorMsg.textContent = '';
+
+      if (task) {
+        dom.modalTitle.textContent = '編輯裝潢工項';
+        dom.taskIdInput.value = task.id;
+        dom.taskNameInput.value = task.name;
+        dom.taskPhaseInput.value = task.phase;
+        dom.taskOwnerInput.value = task.owner || '';
+        dom.taskStartInput.value = task.start;
+        dom.taskEndInput.value = task.end;
+        dom.taskProgressInput.value = task.progress;
+        dom.taskProgressLabel.textContent = `${task.progress}%`;
+        dom.taskNoteInput.value = task.note || '';
+      } else {
+        dom.modalTitle.textContent = '新增裝潢工項';
+        dom.taskIdInput.value = '';
+        dom.taskNameInput.value = '';
+        dom.taskPhaseInput.value = '木作與系統櫃';
+        dom.taskOwnerInput.value = '';
+
+        // 預設以最後一項工項結束隔天為起點，若無則用今天
+        let defaultStart = new Date();
+        defaultStart.setHours(0, 0, 0, 0);
+        if (state.tasks.length > 0) {
+          const lastEnd = parseDateISO(state.tasks[state.tasks.length - 1].end);
+          if (lastEnd) defaultStart = addDays(lastEnd, 1);
+        }
+        const defaultEnd = addDays(defaultStart, 6);
+
+        dom.taskStartInput.value = formatDateISO(defaultStart);
+        dom.taskEndInput.value = formatDateISO(defaultEnd);
+        dom.taskProgressInput.value = 0;
+        dom.taskProgressLabel.textContent = '0%';
+        dom.taskNoteInput.value = '';
+      }
+
+      dom.taskModal.classList.remove('hidden');
+      dom.taskModal.classList.add('flex');
+      dom.taskNameInput.focus();
+    }
+
+    function closeTaskModal() {
+      dom.taskModal.classList.add('hidden');
+      dom.taskModal.classList.remove('flex');
+    }
+
+    function handleTaskFormSubmit(e) {
+      e.preventDefault();
+      const name = dom.taskNameInput.value.trim();
+      const phase = dom.taskPhaseInput.value;
+      const owner = dom.taskOwnerInput.value.trim();
+      const start = dom.taskStartInput.value;
+      const end = dom.taskEndInput.value;
+      const progress = Number(dom.taskProgressInput.value) || 0;
+      const note = dom.taskNoteInput.value.trim();
+      const editingId = dom.taskIdInput.value;
+
+      if (!name) {
+        showModalError('請輸入工項名稱。');
+        return;
+      }
+      if (!start || !end) {
+        showModalError('請選擇完整的開始日期與結束日期。');
+        return;
+      }
+      if (parseDateISO(end) < parseDateISO(start)) {
+        showModalError('結束日期不可早於開始日期。');
+        return;
+      }
+
+      if (editingId) {
+        const idx = state.tasks.findIndex((t) => t.id === editingId);
+        if (idx !== -1) {
+          state.tasks[idx] = {
+            ...state.tasks[idx],
+            name,
+            phase,
+            owner,
+            start,
+            end,
+            progress,
+            note,
+          };
+          showToast(`已更新工項「${name}」`, 'success');
+        }
+      } else {
+        const newTask = {
+          id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name,
+          phase,
+          owner,
+          start,
+          end,
+          progress,
+          note,
+        };
+        state.tasks.push(newTask);
+        state.selectedTaskId = newTask.id;
+        showToast(`已新增工項「${name}」`, 'success');
+      }
+
+      saveTasks();
+      closeTaskModal();
+      renderAll();
+    }
+
+    function showModalError(msg) {
+      dom.modalErrorMsg.textContent = msg;
+      dom.modalErrorMsg.classList.remove('hidden');
+    }
+
+    function deleteTask(taskId) {
+      const target = state.tasks.find((t) => t.id === taskId);
+      if (!target) return;
+      state.tasks = state.tasks.filter((t) => t.id !== taskId);
+      if (state.selectedTaskId === taskId) {
+        state.selectedTaskId = null;
+      }
+      saveTasks();
+      renderAll();
+      showToast(`已刪除工項「${target.name}」`, 'info');
+    }
+
+    // =========================================================================
+    // 匯出 / 匯入 / 重置 / 列印
+    // =========================================================================
+
+    function exportJson() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        project: '預售屋客變與裝潢進場甘特圖',
+        tasks: state.tasks,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `預售屋裝潢甘特圖_${formatDateISO(new Date())}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已匯出 JSON 備份檔', 'success');
+    }
+
+    function importJson(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const data = JSON.parse(event.target.result);
+          const list = Array.isArray(data) ? data : data.tasks;
+          if (!Array.isArray(list) || list.length === 0) {
+            showToast('JSON 檔案格式不正確或無工項資料', 'error');
+            return;
+          }
+          // 驗證必要欄位
+          const valid = list.every(
+            (item) => item.name && parseDateISO(item.start) && parseDateISO(item.end)
+          );
+          if (!valid) {
+            showToast('部分工項缺少名稱或有效日期', 'error');
+            return;
+          }
+          state.tasks = list.map((item, idx) => ({
+            id: item.id || `imported-${Date.now()}-${idx}`,
+            name: String(item.name),
+            phase: PHASE_STYLES[item.phase] ? item.phase : '客變與交屋',
+            start: formatDateISO(parseDateISO(item.start)),
+            end: formatDateISO(parseDateISO(item.end)),
+            progress: Math.min(100, Math.max(0, Number(item.progress) || 0)),
+            owner: String(item.owner || ''),
+            note: String(item.note || ''),
+          }));
+          saveTasks();
+          renderAll();
+          showToast(`成功匯入 ${state.tasks.length} 筆工項`, 'success');
+        } catch (err) {
+          console.error('匯入 JSON 失敗：', err);
+          showToast('無法解析 JSON 檔案，請確認內容格式', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // HTML 跳脫防 XSS
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // =========================================================================
+    // 事件監聽初始化
+    // =========================================================================
+
+    function bindEvents() {
+      // 新增工項按鈕
+      document.getElementById('btnAddTask').addEventListener('click', () => openTaskModal(null));
+      document.getElementById('btnCloseModal').addEventListener('click', closeTaskModal);
+      document.getElementById('btnCancelModal').addEventListener('click', closeTaskModal);
+      dom.taskForm.addEventListener('submit', handleTaskFormSubmit);
+
+      // 進度滑桿即時顯示百分比
+      dom.taskProgressInput.addEventListener('input', () => {
+        dom.taskProgressLabel.textContent = `${dom.taskProgressInput.value}%`;
+      });
+
+      // 點擊背景關閉 Modal
+      dom.taskModal.addEventListener('click', (e) => {
+        if (e.target === dom.taskModal) closeTaskModal();
+      });
+
+      // 階段篩選按鈕
+      document.querySelectorAll('.phase-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.phaseFilter = btn.dataset.phase;
+          document.querySelectorAll('.phase-filter-btn').forEach((b) => {
+            if (b.dataset.phase === state.phaseFilter) {
+              b.classList.remove('bg-amber-50', 'text-amber-800', 'bg-teal-50', 'text-teal-800', 'bg-indigo-50', 'text-indigo-800', 'bg-orange-50', 'text-orange-800', 'bg-slate-100', 'text-slate-700');
+              b.classList.add('bg-slate-800', 'text-white');
+            } else {
+              b.classList.remove('bg-slate-800', 'text-white');
+              // 恢復原本色系
+              const p = b.dataset.phase;
+              if (p === '客變與交屋') b.classList.add('bg-amber-50', 'text-amber-800');
+              else if (p === '基礎與保護') b.classList.add('bg-teal-50', 'text-teal-800');
+              else if (p === '木作與系統櫃') b.classList.add('bg-indigo-50', 'text-indigo-800');
+              else if (p === '收尾與入住') b.classList.add('bg-orange-50', 'text-orange-800');
+              else b.classList.add('bg-slate-100', 'text-slate-700');
+            }
+          });
+          renderAll();
+        });
+      });
+
+      // 時間軸縮放切換（日 / 週 / 月）
+      document.querySelectorAll('.zoom-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.zoom = btn.dataset.zoom;
+          document.querySelectorAll('.zoom-btn').forEach((b) => {
+            b.classList.remove('bg-white', 'text-slate-800', 'shadow-2xs');
+            b.classList.add('text-slate-600');
+          });
+          btn.classList.add('bg-white', 'text-slate-800', 'shadow-2xs');
+          btn.classList.remove('text-slate-600');
+          renderAll();
+        });
+      });
+
+      // 回到今天
+      document.getElementById('btnScrollToday').addEventListener('click', scrollToToday);
+
+      // 匯出與匯入 JSON
+      document.getElementById('btnExportJson').addEventListener('click', exportJson);
+      dom.importJsonInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          importJson(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+
+      // 列印
+      document.getElementById('btnPrint').addEventListener('click', () => {
+        window.print();
+      });
+
+      // 重置預設範例（自訂確認 Modal）
+      document.getElementById('btnResetDefault').addEventListener('click', () => {
+        dom.confirmModal.classList.remove('hidden');
+        dom.confirmModal.classList.add('flex');
+      });
+      document.getElementById('btnCancelReset').addEventListener('click', () => {
+        dom.confirmModal.classList.add('hidden');
+        dom.confirmModal.classList.remove('flex');
+      });
+      document.getElementById('btnConfirmReset').addEventListener('click', () => {
+        state.tasks = buildDefaultTasks();
+        state.selectedTaskId = null;
+        saveTasks();
+        dom.confirmModal.classList.add('hidden');
+        dom.confirmModal.classList.remove('flex');
+        renderAll();
+        showToast('已還原為預設預售屋客變到裝潢進場範例', 'success');
+      });
+
+      // 視窗大小改變時保持排版自適應
+      window.addEventListener('resize', () => {
+        renderGanttChart(getFilteredTasks());
+      });
+    }
+
+    // 啟動應用程式
+    window.addEventListener('DOMContentLoaded', () => {
+      loadTasks();
+      bindEvents();
+      renderAll();
+      setTimeout(scrollToToday, 120);
+    });
+  </script>
+</body>
+</html>
